@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Static Roll</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>Static Roll</h1>
+    <nav class="app-nav">
+      <button data-view="wiki">Wiki</button>
+      <button data-view="character">Character</button>
+      <button data-view="dice">Dice</button>
+      <button data-view="map">Map</button>
+    </nav>
+  </header>
+
+  <main id="app-content" class="app-content">
+    <!-- Views get rendered here by JS -->
+  </main>
+
+  <footer class="app-footer">
+    <span id="status">Ready.</span>
+  </footer>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

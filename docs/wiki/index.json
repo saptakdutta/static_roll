@@ -1,0 +1,14 @@
+{
+  "pages": [
+    {
+      "slug": "welcome",
+      "title": "Welcome to the Campaign",
+      "tags": ["meta", "intro"]
+    },
+    {
+      "slug": "tyranny_of_dragons",
+      "title": "Tyranny of Dragons",
+      "tags": ["location", "city"]
+    }
+  ]
+}
