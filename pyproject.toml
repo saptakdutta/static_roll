@@ -1,0 +1,17 @@
+[project]
+name = "static-roll"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "duttas", email = "saptak.dutta@nrc-cnrc.gc.ca" }
+]
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+static-roll = "static_roll:main"
+
+[build-system]
+requires = ["uv_build>=0.12.15,<0.13.0"]
+build-backend = "uv_build"
