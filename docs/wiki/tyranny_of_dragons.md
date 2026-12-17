@@ -25,6 +25,11 @@ Coast, stealing gold, gems, and magic. What they cannot carry, they burn.
 
 - **The Cult of the Dragon** — Fanatics devoted to Tiamat, aided by
   evil dragons and mercenary bands.
+- **The Red Wizards of Thay** — The Red Wizards are powerful spellcasters 
+  from a distant and feared land. They have a long-standing reputation for
+  cruelty and ambition. While not all of them act together, certain 
+  factions within their ranks have become involved in the events unfolding 
+  along the Sword Coast.
 - **The Order of the Gauntlet** — Righteous crusaders determined to
   root out evil wherever it festers.
 - **The Harpers** — A secretive network of spies and idealists working
