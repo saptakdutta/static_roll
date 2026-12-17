@@ -1,0 +1,7 @@
+{
+  "tokens": [
+    { "slug": "fighter", "name": "Fighter", "file": "fighter.jpg" },
+    { "slug": "wizard", "name": "Wizard", "file": "wizard.jpg" },
+    { "slug": "blue-dragon", "name": "Blue Dragon", "file": "blue-dragon.jpg" }
+  ]
+}

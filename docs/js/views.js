@@ -1,15 +1,10 @@
 import { renderWiki } from "./wiki.js";
 import { renderCharacter } from "./character.js";
 import { renderDice } from "./dice.js";
+import { renderMaps } from "./maps.js";
+import { renderActiveMap } from "./activemap.js";
 
 const container = document.getElementById("app-content");
-
-const staticViews = {
-  map: () => `
-    <h2>Map</h2>
-    <p>Later phase: P2P synced interactive map.</p>
-  `,
-};
 
 export function renderView(view) {
   if (view === "wiki") {
@@ -24,6 +19,13 @@ export function renderView(view) {
     renderDice(container);
     return;
   }
-  const render = staticViews[view] || (() => `<p>Unknown view.</p>`);
-  container.innerHTML = render();
+  if (view === "maps") {
+    renderMaps(container);
+    return;
+  }
+  if (view === "activemap") {
+    renderActiveMap(container);
+    return;
+  }
+  container.innerHTML = `<p>Unknown view.</p>`;
 }

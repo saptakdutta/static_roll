@@ -550,3 +550,369 @@ textarea { width: 100%; resize: vertical; }
   .dice-history li { grid-template-columns: 2.5rem 1fr; }
   .dice-history .hist-detail, .dice-history .hist-time { display: none; }
 }
+
+/* ---- Character Picker & Save Bar ---- */
+.char-picker {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+.char-select {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  flex: 1;
+  min-width: 180px;
+}
+.char-select select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  padding: 0.4rem 0.5rem;
+  font: inherit;
+}
+.char-picker button {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  padding: 0.45rem 0.8rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.char-picker button:hover { border-color: var(--accent); }
+#char-delete:hover { border-color: #ff6b6b; color: #ff6b6b; }
+
+.char-savebar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.4rem;
+}
+.char-savebar button,
+.char-savebar .import-btn {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  padding: 0.45rem 0.8rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.char-savebar button:hover,
+.char-savebar .import-btn:hover { border-color: var(--accent); }
+
+/* "Save to Browser" is the primary, most-used action — give it emphasis */
+#char-save-browser {
+  border-color: var(--accent);
+  font-weight: bold;
+}
+#char-save-browser:hover { background: var(--accent); color: #fff; }
+
+/* Save-state indicator */
+.save-indicator {
+  font-size: 0.85rem;
+  font-weight: bold;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  margin-left: auto;        /* push to the right edge of the bar */
+}
+.save-indicator.saved {
+  color: #2ecc71;
+  background: #2ecc7118;
+}
+.save-indicator.unsaved {
+  color: #f39c12;
+  background: #f39c1218;
+}
+
+/* Explanatory hint under the save bar */
+.save-hint {
+  font-size: 0.78rem;
+  line-height: 1.5;
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.6rem;
+  background: #00000026;
+  border-radius: 6px;
+  border-left: 3px solid var(--muted);
+}
+.save-hint strong { color: var(--text); }
+
+@media (max-width: 640px) {
+  .save-indicator { margin-left: 0; }     /* wrap to its own line on mobile */
+  .char-savebar { gap: 0.4rem; }
+}
+
+/* ---- Maps Gallery ---- */
+.maps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.map-card {
+  background: var(--panel);
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.map-thumb {
+  aspect-ratio: 4 / 3;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.map-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.map-thumb img.missing {
+  object-fit: contain;
+  padding: 1rem;
+  opacity: 0.5;
+}
+.map-card-body {
+  padding: 0.6rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.map-load {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.45rem 0.6rem;
+  cursor: pointer;
+  font-weight: bold;
+}
+.map-load:hover { filter: brightness(1.1); }
+
+/* ---- Active Map viewer ---- */
+.activemap-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+.activemap-bar h2 { margin: 0; }
+.activemap-controls {
+  margin-left: auto;
+  display: flex;
+  gap: 0.4rem;
+}
+.activemap-controls button {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  padding: 0.35rem 0.7rem;
+  cursor: pointer;
+  font-weight: bold;
+  min-width: 2.2rem;
+}
+.activemap-controls button:hover { border-color: var(--accent); }
+
+.map-viewport {
+  position: relative;
+  width: 100%;
+  height: 65vh;
+  overflow: hidden;
+  background: #11121a;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  cursor: grab;
+}
+.map-viewport.dragging { cursor: grabbing; }
+
+.map-image {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  user-select: none;
+  -webkit-user-drag: none;
+  max-width: none;   /* allow zoom beyond container width */
+}
+.map-image.missing {
+  padding: 2rem;
+  opacity: 0.5;
+}
+
+.map-hint { margin-top: 0.5rem; font-size: 0.8rem; }
+
+@media (max-width: 640px) {
+  .map-viewport { height: 50vh; }
+  .activemap-controls { margin-left: 0; }
+}
+
+/* ---- Active Map: shared map layer + grid (Phase 5b) ---- */
+.map-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+/* The map image now sits inside .map-layer at its natural size. */
+.map-layer .map-image {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+  max-width: none;
+}
+.map-layer .map-image.missing {
+  padding: 2rem;
+  opacity: 0.5;
+}
+
+/* Grid overlay: CSS gradient lines, sized via background-size in JS.
+   Lives inside .map-layer so it pans/zooms in lockstep with the map. */
+.map-grid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;   /* never blocks map dragging or future tokens */
+  background-image:
+    repeating-linear-gradient(to right,  rgba(0,0,0,0.45) 0 1px, transparent 1px 100%),
+    repeating-linear-gradient(to bottom, rgba(0,0,0,0.45) 0 1px, transparent 1px 100%);
+  background-position: 0 0;
+}
+
+/* New control-bar elements */
+.activemap-controls .grid-toggle,
+.activemap-controls .grid-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+.activemap-controls .grid-cell input {
+  width: 64px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 5px;
+  padding: 0.25rem 0.4rem;
+  text-align: center;
+}
+.activemap-controls .grid-toggle input {
+  width: auto;
+  margin: 0;
+}
+
+/* ---- Token palette (Phase 5c-1) ---- */
+.token-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  margin-bottom: 0.5rem;
+  background: var(--panel);
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+}
+.token-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  width: 64px;
+  padding: 0.3rem;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.7rem;
+}
+.token-chip:hover { border-color: var(--accent); }
+.token-chip img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  border-radius: 50%;
+  background: #0003;
+}
+.token-chip img.missing { opacity: 0.4; }
+.token-chip span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Tokens on the map ---- */
+.token-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none; /* layer ignores events; tokens re-enable below */
+}
+.token {
+  position: absolute;
+  pointer-events: auto;  /* tokens are interactive */
+  cursor: grab;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid #000a;
+  overflow: visible;
+}
+.token img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.token img.missing {
+  background: repeating-conic-gradient(#555 0 25%, #333 0 50%) 50% / 50% 50%;
+}
+.token.mine   { box-shadow: 0 0 0 2px #2ecc71aa; }  /* your tokens: green ring */
+.token.theirs { box-shadow: 0 0 0 2px #888a; cursor: not-allowed; } /* others' (5d) */
+.token.selected {
+  box-shadow: 0 0 0 3px var(--accent);
+  z-index: 5;
+}
+
+/* Small controls that appear on a selected, owned token */
+.token-del,
+.token-size {
+  position: absolute;
+  top: -10px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 0.7rem;
+  line-height: 1;
+  padding: 0.15rem 0.35rem;
+  cursor: pointer;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+.token-del { right: -10px; }
+.token-size {
+  left: -10px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--muted);
+}
+.token-size:hover { border-color: var(--accent); }

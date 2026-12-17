@@ -1,9 +1,12 @@
 // Character Sheet module: a generic D&D 5e sheet that works for both
-// martial characters and spellcasters. Autosaves to localStorage and
-// supports export/import as a .json file. All derived stats (modifiers,
-// proficiency bonus, saves, skills, spell DC/attack) are auto-calculated.
+// martial characters and spellcasters. Supports MULTIPLE characters stored
+// as a roster in localStorage (seamless per-browser autosave) plus per-character
+// export/import as a .json file (portable backup / cross-device transfer).
+// All derived stats (modifiers, proficiency bonus, saves, skills, spell
+// DC/attack) are auto-calculated.
 
-const STORAGE_KEY = "staticroll.character";
+const ROSTER_KEY = "staticroll.characters";       // new multi-character store
+const LEGACY_KEY = "staticroll.character";         // old single-character store
 const SCHEMA_VERSION = 1;
 
 const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
@@ -36,8 +39,13 @@ const SKILLS = [
 
 // ---- Data helpers -------------------------------------------------------
 
+function newId() {
+  return "c_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+}
+
 function blankCharacter() {
   return {
+    id: newId(),
     schemaVersion: SCHEMA_VERSION,
     name: "",
     class: "",
@@ -79,29 +87,13 @@ function fmt(n) {
   return n >= 0 ? `+${n}` : `${n}`;
 }
 
-// ---- Persistence --------------------------------------------------------
-
-function load() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return blankCharacter();
-    const data = JSON.parse(raw);
-    return migrate(data);
-  } catch {
-    return blankCharacter();
-  }
-}
-
-function save(data) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-}
-
 // Fill in any missing fields so older/partial saves still work.
 function migrate(data) {
   const base = blankCharacter();
   return {
     ...base,
     ...data,
+    id: data.id || base.id,          // keep existing id, or assign a fresh one
     schemaVersion: SCHEMA_VERSION,
     abilities: { ...base.abilities, ...(data.abilities || {}) },
     combat: { ...base.combat, ...(data.combat || {}) },
@@ -117,15 +109,138 @@ function migrate(data) {
   };
 }
 
+// ---- Roster persistence -------------------------------------------------
+//
+// Roster shape in localStorage:
+//   { activeId: "c_...", order: ["c_...", ...], characters: { id: {...} } }
+
+function loadRoster() {
+  // Try the new roster store first.
+  try {
+    const raw = localStorage.getItem(ROSTER_KEY);
+    if (raw) {
+      const roster = JSON.parse(raw);
+      // Migrate each character in place (keeps old .json imports valid).
+      Object.keys(roster.characters || {}).forEach((id) => {
+        roster.characters[id] = migrate(roster.characters[id]);
+        roster.characters[id].id = id;
+      });
+      if (!Array.isArray(roster.order)) {
+        roster.order = Object.keys(roster.characters || {});
+      }
+      // Ensure a valid active id.
+      if (!roster.activeId || !roster.characters[roster.activeId]) {
+        roster.activeId = roster.order[0] || null;
+      }
+      if (roster.activeId) return roster;
+    }
+  } catch {
+    /* fall through to rebuild */
+  }
+
+  // One-time migration: wrap a legacy single character into a roster.
+  try {
+    const legacyRaw = localStorage.getItem(LEGACY_KEY);
+    if (legacyRaw) {
+      const legacy = migrate(JSON.parse(legacyRaw));
+      const roster = {
+        activeId: legacy.id,
+        order: [legacy.id],
+        characters: { [legacy.id]: legacy },
+      };
+      saveRoster(roster);
+      localStorage.removeItem(LEGACY_KEY); // retire the old key
+      return roster;
+    }
+  } catch {
+    /* ignore and create fresh */
+  }
+
+  // Nothing stored yet: start with one blank character.
+  const first = blankCharacter();
+  const roster = {
+    activeId: first.id,
+    order: [first.id],
+    characters: { [first.id]: first },
+  };
+  saveRoster(roster);
+  return roster;
+}
+
+function saveRoster(roster) {
+  localStorage.setItem(ROSTER_KEY, JSON.stringify(roster));
+}
+
+// ---- Module state -------------------------------------------------------
+
+let roster = null;   // full roster object
+let state = null;    // the active character (a reference into roster.characters)
+let dirty = false;   // unsaved-edit indicator (browser-save status)
+
+// Persist the whole roster and mark clean.
+function persist() {
+  roster.characters[state.id] = state;
+  saveRoster(roster);
+  dirty = false;
+  updateSaveIndicator();
+}
+
+// Mark edits as not-yet-saved (autosave will clear this almost immediately).
+function markDirty() {
+  dirty = true;
+  updateSaveIndicator();
+}
+
 // ---- Rendering ----------------------------------------------------------
 
-let state = null; // current character in memory
-
 export function renderCharacter(container) {
-  state = load();
+  roster = loadRoster();
+  state = roster.characters[roster.activeId];
+  dirty = false;
   container.innerHTML = buildHTML(state);
   bindEvents(container);
   recalc(container);
+  updateSaveIndicator();
+}
+
+// Display label for a character in the dropdown.
+function charLabel(c) {
+  const name = (c.name || "").trim() || "(unnamed)";
+  const bits = [c.class, c.level ? `Lvl ${c.level}` : ""].filter(Boolean).join(" ");
+  return bits ? `${name} — ${bits}` : name;
+}
+
+function buildPickerHTML() {
+  const options = roster.order
+    .map((id) => roster.characters[id])
+    .filter(Boolean)
+    .map(
+      (c) =>
+        `<option value="${c.id}" ${c.id === roster.activeId ? "selected" : ""}>${charLabel(c)}</option>`
+    )
+    .join("");
+
+  return `
+    <div class="char-picker">
+      <label class="char-select">Character
+        <select id="char-switch">${options}</select>
+      </label>
+      <button id="char-add" type="button">+ New</button>
+      <button id="char-rename" type="button">Rename</button>
+      <button id="char-delete" type="button">Delete</button>
+    </div>
+    <div class="char-savebar">
+      <button id="char-save-browser" type="button" title="Save to this browser (localStorage)">💾 Save to Browser</button>
+      <button id="char-export" type="button" title="Download a portable .json backup">⬇ Save to Device (.json)</button>
+      <label class="import-btn" title="Load a .json file as a new character">⬆ Load from Device (.json)
+        <input id="char-import" type="file" accept="application/json,.json" hidden />
+      </label>
+      <span id="char-save-indicator" class="save-indicator"></span>
+    </div>
+    <p class="save-hint muted">
+      <strong>Browser</strong> save = automatic, this browser only (cleared if you wipe browser data).
+      <strong>Device</strong> save = portable .json backup for transfer &amp; safekeeping.
+    </p>`;
 }
 
 function buildHTML(c) {
@@ -179,14 +294,7 @@ function buildHTML(c) {
 
   return `
   <div class="sheet">
-    <div class="sheet-toolbar">
-      <button id="char-export">Export .json</button>
-      <label class="import-btn">Import .json
-        <input id="char-import" type="file" accept="application/json,.json" hidden />
-      </label>
-      <button id="char-new">New / Clear</button>
-      <span id="char-status" class="muted"></span>
-    </div>
+    ${buildPickerHTML()}
 
     <section class="panel">
       <h3>Identity</h3>
@@ -295,19 +403,22 @@ function bindEvents(container) {
 
   // Generic input handler: update state, recalc, autosave.
   container.addEventListener("input", (e) => {
+    // Ignore the character-switch dropdown here (handled separately).
+    if (e.target.id === "char-switch") return;
     captureField(e.target);
     recalc(container);
     if (e.target.dataset.slot) updateSlotDisplay(container, e.target.dataset.slot);
-    save(state);
-    flashStatus(container, "Saved");
+    markDirty();
+    persist(); // autosave to browser
+    refreshPickerLabel(container);
   });
 
   container.addEventListener("change", (e) => {
     if (e.target.matches("[data-save], [data-skill], [data-field='spellAbility']")) {
       captureField(e.target);
       recalc(container);
-      save(state);
-      flashStatus(container, "Saved");
+      markDirty();
+      persist();
     }
   });
 
@@ -315,7 +426,7 @@ function bindEvents(container) {
   renderAttacks(container);
   container.querySelector("#add-attack").addEventListener("click", () => {
     state.attacks.push({ name: "", bonus: "", damage: "" });
-    save(state);
+    persist();
     renderAttacks(container);
   });
 
@@ -329,34 +440,110 @@ function bindEvents(container) {
       const lvl = useBtn.dataset.slotUse;
       adjustRemaining(lvl, -1);
       updateSlotDisplay(container, lvl);
-      save(state);
+      persist();
     } else if (restoreBtn) {
       const lvl = restoreBtn.dataset.slotRestore;
       adjustRemaining(lvl, +1);
       updateSlotDisplay(container, lvl);
-      save(state);
+      persist();
     } else if (longRest) {
       for (let lvl = 1; lvl <= 9; lvl++) {
         state.spellcasting.slotsRemaining[lvl] = state.spellcasting.slots[lvl] || 0;
         updateSlotDisplay(container, lvl);
       }
-      save(state);
-      flashStatus(container, "Long rest ⟳");
+      persist();
+      flashIndicator("Long rest ⟳");
     }
   });
 
-  // Toolbar
+  // ---- Character picker controls ----
+  container.querySelector("#char-switch").addEventListener("change", (e) => {
+    switchCharacter(container, e.target.value);
+  });
+
+  container.querySelector("#char-add").addEventListener("click", () => {
+    if (!confirmIfDirty()) {
+      // user cancelled; re-sync dropdown to current
+      container.querySelector("#char-switch").value = roster.activeId;
+      return;
+    }
+    const c = blankCharacter();
+    roster.characters[c.id] = c;
+    roster.order.push(c.id);
+    roster.activeId = c.id;
+    saveRoster(roster);
+    renderCharacter(container);
+  });
+
+  container.querySelector("#char-rename").addEventListener("click", () => {
+    const current = state.name || "";
+    const name = prompt("Character name:", current);
+    if (name === null) return; // cancelled
+    state.name = name.trim();
+    persist();
+    renderCharacter(container); // refresh dropdown label + name field
+  });
+
+  container.querySelector("#char-delete").addEventListener("click", () => {
+    const label = charLabel(state);
+    if (!confirm(`Delete "${label}"? This removes it from this browser.\n\nTip: Save to Device first if you want a backup.`)) {
+      return;
+    }
+    delete roster.characters[state.id];
+    roster.order = roster.order.filter((id) => id !== state.id);
+    if (roster.order.length === 0) {
+      const c = blankCharacter();
+      roster.characters[c.id] = c;
+      roster.order.push(c.id);
+      roster.activeId = c.id;
+    } else {
+      roster.activeId = roster.order[0];
+    }
+    saveRoster(roster);
+    renderCharacter(container);
+  });
+
+  // Manual "Save to Browser" (autosave already runs; this is reassurance)
+  container.querySelector("#char-save-browser").addEventListener("click", () => {
+    persist();
+    flashIndicator("Saved to browser ✓");
+  });
+
+  // Device export / import
   container.querySelector("#char-export").addEventListener("click", exportJSON);
   container.querySelector("#char-import").addEventListener("change", (e) =>
     importJSON(e, container)
   );
-  container.querySelector("#char-new").addEventListener("click", () => {
-    if (confirm("Clear the current character? (Export first if you want a backup.)")) {
-      state = blankCharacter();
-      save(state);
-      renderCharacter(container);
-    }
-  });
+}
+
+// Switch the active character, guarding against unsaved edits.
+function switchCharacter(container, id) {
+  if (id === roster.activeId) return;
+  if (!confirmIfDirty()) {
+    container.querySelector("#char-switch").value = roster.activeId; // revert
+    return;
+  }
+  if (!roster.characters[id]) return;
+  roster.activeId = id;
+  saveRoster(roster);
+  renderCharacter(container);
+}
+
+// If there are unsaved edits OR just as a backup reminder, confirm the action.
+function confirmIfDirty() {
+  if (!dirty) return true;
+  return confirm(
+    "You have very recent edits. They autosave to this browser, " +
+    "but consider using Save to Device (.json) for a backup.\n\nContinue?"
+  );
+}
+
+// Update just the active option's label in the dropdown (e.g. as you type a name).
+function refreshPickerLabel(container) {
+  const sel = container.querySelector("#char-switch");
+  if (!sel) return;
+  const opt = sel.querySelector(`option[value="${state.id}"]`);
+  if (opt) opt.textContent = charLabel(state);
 }
 
 function captureField(el) {
@@ -384,7 +571,6 @@ function captureField(el) {
     const lvl = el.dataset.slot;
     const total = Number(el.value) || 0;
     state.spellcasting.slots[lvl] = total;
-    // Clamp remaining into [0, total]; default to full if unset.
     const rem = state.spellcasting.slotsRemaining[lvl];
     state.spellcasting.slotsRemaining[lvl] =
       rem == null ? total : Math.min(rem, total);
@@ -395,14 +581,12 @@ function recalc(container) {
   const pb = proficiencyBonus(state.level);
   container.querySelector("#prof-bonus").value = fmt(pb);
 
-  // Ability mods
   ABILITIES.forEach((a) => {
     const mod = abilityMod(state.abilities[a]);
     const el = container.querySelector(`[data-ability-mod="${a}"]`);
     if (el) el.textContent = fmt(mod);
   });
 
-  // Saves
   ABILITIES.forEach((a) => {
     const mod = abilityMod(state.abilities[a]);
     const prof = state.saveProficiencies[a] ? pb : 0;
@@ -410,7 +594,6 @@ function recalc(container) {
     if (el) el.textContent = fmt(mod + prof);
   });
 
-  // Skills
   SKILLS.forEach(([key, , abil]) => {
     const mod = abilityMod(state.abilities[abil]);
     const prof = state.skillProficiencies[key] ? pb : 0;
@@ -418,11 +601,9 @@ function recalc(container) {
     if (el) el.textContent = fmt(mod + prof);
   });
 
-  // Initiative
   const init = abilityMod(state.abilities.dex) + (state.combat.initiativeMisc || 0);
   container.querySelector("#initiative").value = fmt(init);
 
-  // Spellcasting derived
   const ab = state.spellcasting.ability;
   const dcEl = container.querySelector("#spell-dc");
   const atkEl = container.querySelector("#spell-atk");
@@ -454,13 +635,13 @@ function renderAttacks(container) {
     inp.addEventListener("input", () => {
       const i = Number(inp.dataset.atk);
       state.attacks[i][inp.dataset.atkField] = inp.value;
-      save(state);
+      persist();
     });
   });
   body.querySelectorAll("button[data-atk-del]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.attacks.splice(Number(btn.dataset.atkDel), 1);
-      save(state);
+      persist();
       renderAttacks(container);
     });
   });
@@ -493,6 +674,30 @@ function updateSlotDisplay(container, lvl) {
   }
 }
 
+// ---- Save indicator -----------------------------------------------------
+
+function updateSaveIndicator() {
+  const el = document.getElementById("char-save-indicator");
+  if (!el) return;
+  if (dirty) {
+    el.textContent = "● Unsaved changes";
+    el.className = "save-indicator unsaved";
+  } else {
+    el.textContent = "✓ Saved to browser";
+    el.className = "save-indicator saved";
+  }
+}
+
+// Briefly show a transient message in the indicator, then revert to state.
+function flashIndicator(msg) {
+  const el = document.getElementById("char-save-indicator");
+  if (!el) return;
+  el.textContent = msg;
+  el.className = "save-indicator saved";
+  clearTimeout(flashIndicator._t);
+  flashIndicator._t = setTimeout(updateSaveIndicator, 1400);
+}
+
 // ---- Export / Import ----------------------------------------------------
 
 function exportJSON() {
@@ -510,29 +715,26 @@ function exportJSON() {
   URL.revokeObjectURL(url);
 }
 
+// Import adds the file as a NEW character in the roster (never overwrites).
 function importJSON(e, container) {
   const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      const data = JSON.parse(reader.result);
-      state = migrate(data);
-      save(state);
+      const data = migrate(JSON.parse(reader.result));
+      // Give it a fresh id if that id already exists, so we never clobber.
+      if (roster.characters[data.id]) data.id = newId();
+      roster.characters[data.id] = data;
+      roster.order.push(data.id);
+      roster.activeId = data.id;
+      saveRoster(roster);
       renderCharacter(container);
-      flashStatus(container, "Imported ✓");
+      flashIndicator("Imported ✓");
     } catch (err) {
       alert("Could not import: the file is not valid character JSON.");
     }
   };
   reader.readAsText(file);
   e.target.value = ""; // allow re-importing the same file later
-}
-
-function flashStatus(container, msg) {
-  const el = container.querySelector("#char-status");
-  if (!el) return;
-  el.textContent = msg;
-  clearTimeout(flashStatus._t);
-  flashStatus._t = setTimeout(() => (el.textContent = ""), 1200);
 }
