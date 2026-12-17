@@ -19,7 +19,7 @@ a tiny Python static-file server.
     buttons, and a **Long Rest** reset.
   - Autosaves to the browser (`localStorage`) and exports / imports as a
     portable `.json` file.
-- **Dice Roller** — *(planned)* mix-and-match dice pools with bonuses.
+- **Dice Roller** — mix-and-match dice pools with bonuses.
 - **Synced Map** — *(planned)* peer-to-peer (WebRTC) token movement, no server.
 
 ## Tech stack
@@ -114,7 +114,7 @@ The app is served from the `docs/` folder on the `main` branch.
 - [x] Wiki & lore (Markdown)
 - [x] Character sheet (5e, JSON save/load)
 - [x] Spell slot tracking (total / remaining + long rest)
-- [ ] Dice roller (graphics, mix-and-match, bonuses)
+- [x] Dice roller (graphics, mix-and-match, bonuses)
 - [ ] Characters as map tokens
 - [ ] Peer-to-peer sync layer (WebRTC)
 - [ ] Synced interactive map
