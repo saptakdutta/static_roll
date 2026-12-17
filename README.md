@@ -211,8 +211,8 @@ All asset paths are **relative** (`./css/…`, `./js/…`, `./wiki/…`,
 - [x] Tokens: repo palette, place, drag, **snap-to-grid**, 1×1 / 2×2, remove
 - [x] Token ownership model (peer ID stamped per token)
 - [ ] Uploaded custom tokens cached in IndexedDB *(parked — future 5c-2)*
-- [ ] Peer-to-peer sync layer (WebRTC) *(next: 5d)*
-- [ ] Synced token movement across players (owner-only moves enforced)
+- [x] Peer-to-peer sync layer (WebRTC) *(next: 5d)*
+- [~] Synced token movement across players (owner-only moves enforced)
 - [ ] DM “move anything” override
 - [ ] Optional token labels, drag-from-palette placement
 

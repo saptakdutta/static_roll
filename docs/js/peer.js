@@ -1,9 +1,8 @@
-// Peer identity module: generates and persists a stable per-browser ID.
-// In 5c-1 this stamps ownership on tokens created in this browser. In 5d
-// (P2P), this same ID becomes the peer's network identity, and the move
-// rule "a token is draggable only if token.owner === myPeerId" uses it.
+// Peer identity module: stable per-browser ID + a display name.
+// The peerId stamps token ownership (5c) and is the P2P identity (5d).
 
 const PEER_KEY = "staticroll.peerId";
+const NAME_KEY = "staticroll.displayName";
 
 export function getPeerId() {
   let id = localStorage.getItem(PEER_KEY);
@@ -12,4 +11,12 @@ export function getPeerId() {
     localStorage.setItem(PEER_KEY, id);
   }
   return id;
+}
+
+export function getDisplayName() {
+  return localStorage.getItem(NAME_KEY) || "";
+}
+
+export function setDisplayName(name) {
+  localStorage.setItem(NAME_KEY, (name || "").trim());
 }

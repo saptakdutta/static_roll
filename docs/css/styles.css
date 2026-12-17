@@ -916,3 +916,113 @@ textarea { width: 100%; resize: vertical; }
   border: 1px solid var(--muted);
 }
 .token-size:hover { border-color: var(--accent); }
+
+/* ---- P2P Session bar (Phase 5d-1) ---- */
+.session-bar {
+  background: var(--panel);
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.session-setup {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.session-name {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+}
+.session-name input {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  padding: 0.35rem 0.5rem;
+  min-width: 180px;
+}
+.session-setup button,
+.session-live button {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
+}
+.session-setup button:hover,
+.session-live button:hover { border-color: var(--accent); }
+#session-host { border-color: var(--accent); font-weight: bold; }
+#session-host:hover { background: var(--accent); color: #fff; }
+
+.session-join {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.session-join input {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  padding: 0.4rem 0.5rem;
+  width: 130px;
+  text-transform: uppercase;
+}
+
+.session-live {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.room-code {
+  letter-spacing: 1px;
+  background: var(--bg);
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--muted);
+}
+.session-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  display: inline-block;
+}
+.session-dot.hosting { background: #c0392b; }
+.session-dot.connected { background: #2ecc71; }
+
+.session-presence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  font-size: 0.85rem;
+}
+.presence-count { color: var(--muted); }
+.presence-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: var(--bg);
+  border: 1px solid var(--muted);
+  border-radius: 12px;
+  padding: 0.15rem 0.55rem;
+}
+.presence-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  display: inline-block;
+}
+.presence-dot.dm { background: #9b59b6; }
+.presence-dot.player { background: #2ecc71; }
+
+.session-status { font-size: 0.8rem; min-height: 1.1em; }
+
+@media (max-width: 640px) {
+  .session-name input, .session-join input { min-width: 0; width: 100%; }
+}
