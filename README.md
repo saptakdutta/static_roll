@@ -44,6 +44,7 @@ static_roll/
     │   ├── main.js       # App entry point + navigation
     │   ├── views.js      # View router
     │   ├── wiki.js       # Wiki/lore rendering
+    │   ├── dice.js       # dice rolling and rendering
     │   └── character.js  # Character sheet
     └── wiki/
         ├── index.json    # Manifest listing all wiki pages
