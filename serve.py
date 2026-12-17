@@ -9,7 +9,7 @@ import socketserver
 import os
 
 PORT = 8000
-DIRECTORY = "public"
+DIRECTORY = "docs"
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):

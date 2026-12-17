@@ -9,6 +9,11 @@
       "slug": "tyranny_of_dragons",
       "title": "Tyranny of Dragons",
       "tags": ["location", "city"]
+    },
+    {
+      "slug": "day_0_notes",
+      "title": "Day 0 Notes",
+      "tags": ["location", "city", "start"]
     }
   ]
 }
