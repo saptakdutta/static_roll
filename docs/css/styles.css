@@ -1022,3 +1022,31 @@ textarea { width: 100%; resize: vertical; }
 @media (max-width: 640px) {
   .session-name input, .session-join input { min-width: 0; width: 100%; }
 }
+
+/* ---- Class features ---- */
+.features-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+.features-header p { margin: 0; font-size: 0.85rem; }
+.features-header button,
+.feature-list button,
+#add-feature {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  padding: 0.25rem 0.55rem;
+  cursor: pointer;
+}
+.features-header button:hover,
+.feature-list button:hover,
+#add-feature:hover { border-color: var(--accent); }
+.feature-list { list-style: none; padding: 0; }
+.feature-list li { border: 1px solid var(--muted); border-radius: 6px; padding: 0.5rem; margin-bottom: 0.5rem; }
+.feature-row, .feature-uses, .feature-counter { display: flex; align-items: center; gap: 0.5rem; }
+.feature-uses { flex-wrap: wrap; margin-top: 0.4rem; }
+.feature-row > input { flex: 1; min-width: 0; }
+.feature-list label { flex-direction: row; align-items: center; gap: 0.3rem; }
+.feature-list input[type="number"] { width: 3.5rem; text-align: center; }
+.feature-counter[hidden], .feature-short[hidden] { display: none !important; }
+.feature-counter [data-feature-left] { min-width: 1.5rem; text-align: center; font-weight: bold; }
+.feature-counter [data-feature-left].depleted { color: #ff6b6b; }
+.feature-list textarea { width: 100%; box-sizing: border-box; margin-top: 0.4rem; }
