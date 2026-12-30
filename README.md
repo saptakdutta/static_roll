@@ -17,6 +17,9 @@ or is authored as files committed to the repo.
   martial characters and spellcasters:
   - Auto-calculated ability modifiers, proficiency bonus, saving throws,
     skills, initiative, and spell save DC / spell attack.
+  - Skill **expertise** (double proficiency bonus) and an inspiration count and die.
+  - Spells listed by level (cantrips and 1–9), with prepared markers and
+    optional notes per spell.
   - Spell slot tracking with **total vs. remaining** slots, quick use/restore
     buttons, and a **Long Rest** reset.
   - **Multiple characters** stored as a roster, with a dropdown to switch,
@@ -41,11 +44,21 @@ or is authored as files committed to the repo.
     browser’s peer ID, and move/delete/resize are gated to the owner — the
     foundation for the planned peer-to-peer sync.
 
+## Offline use
+
+After one visit while online, the app opens without a connection: wiki pages,
+character sheets, dice and tokens all work. Map images are not saved, and
+multiplayer sync needs a connection.
+
+- The latest files are fetched whenever possible; saved copies are the fallback.
+- When you add a new `.js` or `.css` file, list it in `APP_FILES` in `docs/sw.js`.
+- `marked` and `peerjs` are stored in `docs/js/vendor/` (licenses alongside).
+
 ## Tech stack
 
 - **Plain HTML, CSS, and vanilla JavaScript** (ES modules).
 - **No bundler, no Node, no dependencies to install.** Markdown rendering uses
-  the `marked` library loaded directly from a CDN.
+  the `marked` library, stored in the repo.
 - **Python standard library** only, for the local dev server.
 - Persistence via **`localStorage`** (sheets, dice history, grid settings,
   token placements, peer identity).
@@ -149,6 +162,8 @@ for photos, `.png` for transparency) to stay well within GitHub Pages limits.
 
 - Fill in abilities, proficiencies, combat stats, attacks, and spells; derived
   values calculate automatically.
+- Add spells under Cantrips or a level. **● / ○** marks a spell as prepared and
+  **✎** opens its notes. Tick **Show all levels** to use a higher level.
 - Track spell slots with the **− / +** buttons; use **Long Rest** to refill.
 - Switch characters with the dropdown; use **+ New**, **Rename**, **Delete**.
 - **Save to Browser** is automatic (and manual, via the button); **Save to
