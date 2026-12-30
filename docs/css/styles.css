@@ -207,69 +207,60 @@ textarea { width: 100%; resize: vertical; }
 .attacks input { width: 100%; }
 
 /* ---- Spell Slots ---- */
-.slots-header {
+.spells-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.spells-header h4 { margin: 0; margin-right: auto; }
+.spells-header .show-levels { display: flex; align-items: center; gap: 0.35rem; }
+.spells-header button,
+.spell-level button {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  padding: 0.25rem 0.55rem;
+  cursor: pointer;
+}
+.spells-header button:hover,
+.spell-level button:hover { border-color: var(--accent); }
+.spell-help { font-size: 0.85rem; }
+
+/* Columns fill top to bottom, like the paper spell sheet. */
+.spell-levels { columns: 17rem 3; column-gap: 0.75rem; }
+.spell-level {
+  break-inside: avoid;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  padding: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+.spell-level[hidden] { display: none; }
+.spell-level h5 { margin: 0 0 0.5rem; font-size: 1rem; text-transform: uppercase; }
+.level-slots {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
   flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
 }
-.slots-header #long-rest {
-  background: var(--panel);
-  color: var(--text);
-  border: 1px solid var(--muted);
-  border-radius: 6px;
-  padding: 0.3rem 0.7rem;
-  cursor: pointer;
-}
-.slots-header #long-rest:hover { border-color: var(--accent); }
-
-.slots {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: 0.6rem;
-}
-.slot {
-  display: flex;
-  flex-direction: column;
-  text-align: center;
-  font-size: 0.8rem;
-  gap: 0.3rem;
-  background: var(--bg);
-  border: 1px solid var(--muted);
-  border-radius: 6px;
-  padding: 0.4rem;
-  min-width: 0;
-}
-.slot label { color: var(--muted); }
-.slot input { width: 100%; min-width: 0; text-align: center; }
-
-.slot-remaining {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-}
-.slot-remaining button {
-  width: 1.6rem;
-  height: 1.6rem;
-  line-height: 1;
-  background: var(--panel);
-  color: var(--text);
-  border: 1px solid var(--muted);
-  border-radius: 5px;
-  cursor: pointer;
-  padding: 0;
-}
-.slot-remaining button:hover { border-color: var(--accent); }
-.slot-remaining span {
-  min-width: 1.5rem;
-  font-weight: bold;
-  font-size: 1rem;
-}
+.level-slots label { flex-direction: row; align-items: center; gap: 0.35rem; }
+.level-slots input { width: 3.5rem; text-align: center; }
+.slot-remaining { display: flex; align-items: center; gap: 0.4rem; }
+.slot-remaining [data-slot-left] { min-width: 1.5rem; text-align: center; font-weight: bold; }
 .slot-remaining span.depleted { color: #ff6b6b; }
-
-.slot.slot-empty { opacity: 0.45; }
+.spell-list { list-style: none; margin: 0 0 0.5rem; padding: 0; }
+.spell-list li { margin-bottom: 0.3rem; }
+.spell-row { display: flex; align-items: center; gap: 0.3rem; }
+.spell-row input { flex: 1; min-width: 0; }
+.spell-row button { border-color: transparent; }
+.spell-row .spell-prepared { font-size: 1.2rem; }
+.spell-row button.has-notes { color: var(--accent); border-color: var(--accent); }
+.spell-list textarea { width: 100%; box-sizing: border-box; margin-top: 0.3rem; }
 
 @media (max-width: 640px) {
   .two-col { grid-template-columns: 1fr; }
