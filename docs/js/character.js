@@ -75,6 +75,7 @@ function blankCharacter() {
       spells: "",            // freeform spell notes
     },
     features: "",
+    classFeatures: [],       // [{ id, name, level, notes, total, remaining, shortRest }]
     proficienciesLanguages: "",
     equipment: "",
     currency: { pp: 0, gp: 0, sp: 0, cp: 0 },
@@ -123,6 +124,20 @@ function migrateKnown(known) {
   return out;
 }
 
+// A class or subclass feature. A blank or zero `total` means no use counter.
+function newFeature(data = {}) {
+  const total = Math.max(0, Math.floor(Number(data.total) || 0));
+  return {
+    id: data.id || "f_" + Math.random().toString(36).slice(2, 10),
+    name: String(data.name || ""),
+    level: data.level ?? "",
+    notes: String(data.notes || ""),
+    total: total || "",
+    remaining: Math.min(total, Math.max(0, Number(data.remaining ?? total) || 0)),
+    shortRest: data.shortRest !== false,
+  };
+}
+
 // Fill in any missing fields so older/partial saves still work.
 function migrate(data) {
   const base = blankCharacter();
@@ -146,6 +161,9 @@ function migrate(data) {
     currency: { ...base.currency, ...(data.currency || {}) },
     inspiration: { ...base.inspiration, ...(data.inspiration || {}) },
     attacks: Array.isArray(data.attacks) ? data.attacks : [],
+    classFeatures: Array.isArray(data.classFeatures)
+      ? data.classFeatures.filter(Boolean).map(newFeature)
+      : [],
   };
 }
 
@@ -363,14 +381,7 @@ function buildHTML(c) {
         <label>Current HP <input type="number" data-combat="hpCurrent" value="${esc(c.combat.hpCurrent)}" /></label>
         <label>Temp HP <input type="number" data-combat="hpTemp" value="${esc(c.combat.hpTemp)}" /></label>
         <label>Hit Dice <input data-combat="hitDice" value="${esc(c.combat.hitDice)}" /></label>
-        <label>Inspiration <input type="number" min="1" max="20" data-inspiration="count" value="${esc(c.inspiration.count)}" /></label>
-        <label>Inspiration Die
-          <select data-inspiration="die">
-            ${["", "d4", "d6", "d8", "d10", "d12", "d20"]
-              .map((d) => `<option value="${d}" ${d === c.inspiration.die ? "selected" : ""}>${d || "— none —"}</option>`)
-              .join("")}
-          </select>
-        </label>
+        <label>DM Inspiration <input type="number" min="0" max="20" data-inspiration="count" value="${esc(c.inspiration.count)}" /></label>
       </div>
     </section>
 
@@ -413,6 +424,16 @@ ${esc(c.spellcasting.spells)}</textarea>
       <h3>Features &amp; Traits</h3>
       <textarea data-field="features" rows="4">
 ${esc(c.features)}</textarea>
+    </section>
+
+    <section class="panel">
+      <h3>Class and Subclass Features</h3>
+      <div class="features-header">
+        <p class="muted">▸ opens a description. Set Uses to add a counter.</p>
+        <button type="button" id="short-rest" title="Refill features ticked for short rest">Short Rest ⟳</button>
+      </div>
+      <ul class="feature-list" id="feature-list"></ul>
+      <button type="button" id="add-feature">+ Add feature</button>
     </section>
 
     <section class="panel">
@@ -562,6 +583,130 @@ function handleSpellClick(e, container) {
   }
 }
 
+// ---- Class features -----------------------------------------------------
+
+// Rows are filled through DOM properties so any text is kept as typed.
+function renderFeatures(container, openId) {
+  const list = container.querySelector("#feature-list");
+  const open = new Set(
+    [...list.querySelectorAll("textarea:not([hidden])")].map((t) => t.closest("li").dataset.featureId)
+  );
+  if (openId) open.add(openId);
+
+  list.replaceChildren(
+    ...state.classFeatures.map((f) => {
+      const li = document.createElement("li");
+      li.dataset.featureId = f.id;
+      li.innerHTML = `
+        <div class="feature-row">
+          <button type="button" data-feature-toggle aria-label="Description"></button>
+          <input data-feature-field="name" placeholder="Feature name" aria-label="Feature name" />
+          <label>Lvl <input type="number" min="1" max="20" data-feature-field="level" /></label>
+          <button type="button" data-feature-del title="Remove feature" aria-label="Remove feature">✕</button>
+        </div>
+        <div class="feature-uses">
+          <label>Uses <input type="number" min="0" data-feature-field="total" /></label>
+          <span class="feature-counter">
+            <span class="muted">left</span>
+            <button type="button" data-feature-use title="Use one">−</button>
+            <span data-feature-left></span>
+            <button type="button" data-feature-restore title="Restore one">+</button>
+          </span>
+          <label class="feature-short"><input type="checkbox" data-feature-field="shortRest" /> Refills on short rest</label>
+        </div>
+        <textarea data-feature-field="notes" rows="3" placeholder="What it does…" aria-label="Description"></textarea>`;
+      ["name", "level", "total", "notes"].forEach((k) => {
+        li.querySelector(`[data-feature-field="${k}"]`).value = f[k];
+      });
+      li.querySelector('[data-feature-field="shortRest"]').checked = f.shortRest;
+      showFeatureOpen(li, open.has(f.id));
+      updateFeatureCounter(li, f);
+      return li;
+    })
+  );
+}
+
+function showFeatureOpen(li, isOpen) {
+  li.querySelector("textarea").hidden = !isOpen;
+  const btn = li.querySelector("[data-feature-toggle]");
+  btn.textContent = isOpen ? "▾" : "▸";
+  btn.setAttribute("aria-expanded", String(isOpen));
+}
+
+function updateFeatureCounter(li, f) {
+  const has = f.total > 0;
+  li.querySelector(".feature-counter").hidden = !has;
+  li.querySelector(".feature-short").hidden = !has;
+  const left = li.querySelector("[data-feature-left]");
+  left.textContent = f.remaining;
+  left.classList.toggle("depleted", has && f.remaining === 0);
+}
+
+function featureFor(el) {
+  const li = el.closest("[data-feature-id]");
+  return { li, feature: state.classFeatures.find((f) => f.id === li.dataset.featureId) };
+}
+
+function handleFeatureClick(e, container) {
+  if (e.target.closest("#add-feature")) {
+    const f = newFeature();
+    state.classFeatures.push(f);
+    persist();
+    renderFeatures(container, f.id);
+    container.querySelector(`[data-feature-id="${f.id}"] input`).focus();
+    return;
+  }
+  if (e.target.closest("#short-rest")) {
+    state.classFeatures.forEach((f) => {
+      if (f.shortRest && f.total > 0) f.remaining = f.total;
+    });
+    persist();
+    renderFeatures(container);
+    flashIndicator("Short rest ⟳");
+    return;
+  }
+
+  const btn = e.target.closest(
+    "[data-feature-toggle], [data-feature-del], [data-feature-use], [data-feature-restore]"
+  );
+  if (!btn) return;
+  const { li, feature } = featureFor(btn);
+
+  if (btn.matches("[data-feature-toggle]")) {
+    showFeatureOpen(li, li.querySelector("textarea").hidden);
+  } else if (btn.matches("[data-feature-del]")) {
+    const hasText = feature.name || feature.notes;
+    if (hasText && !confirm(`Remove "${feature.name || "this feature"}"?`)) return;
+    state.classFeatures.splice(state.classFeatures.indexOf(feature), 1);
+    persist();
+    renderFeatures(container);
+  } else {
+    const delta = btn.matches("[data-feature-use]") ? -1 : 1;
+    feature.remaining = Math.max(0, Math.min(feature.total || 0, feature.remaining + delta));
+    updateFeatureCounter(li, feature);
+    persist();
+  }
+}
+
+function captureFeature(el) {
+  const { li, feature } = featureFor(el);
+  const key = el.dataset.featureField;
+  if (key === "shortRest") {
+    feature.shortRest = el.checked;
+  } else if (key === "total") {
+    // Changing the total keeps the number of uses already spent.
+    const spent = feature.total ? feature.total - feature.remaining : 0;
+    const total = Math.max(0, Math.floor(Number(el.value) || 0));
+    // While the box is empty mid-edit, keep the old count.
+    if (el.value === "") return;
+    feature.total = total || "";
+    feature.remaining = Math.max(0, total - spent);
+    updateFeatureCounter(li, feature);
+  } else {
+    feature[key] = el.value;
+  }
+}
+
 // ---- Events & recalculation --------------------------------------------
 
 function bindEvents(container) {
@@ -584,6 +729,13 @@ function bindEvents(container) {
   });
 
   root.addEventListener("change", (e) => {
+    if (e.target.matches('[data-feature-field="total"]') && e.target.value === "") {
+      const { li, feature } = featureFor(e.target);
+      feature.total = "";
+      feature.remaining = 0;
+      updateFeatureCounter(li, feature);
+      persist();
+    }
     if (e.target.matches("[data-save], [data-skill], [data-expertise], [data-inspiration], [data-field='spellAbility']")) {
       captureField(e.target);
       recalc(container);
@@ -599,6 +751,10 @@ function bindEvents(container) {
     persist();
     renderAttacks(container);
   });
+
+  // Class features
+  renderFeatures(container);
+  root.addEventListener("click", (e) => handleFeatureClick(e, container));
 
   // Spell lists
   SPELL_LEVELS.forEach((lvl) => renderSpellList(container, lvl));
@@ -731,7 +887,9 @@ function refreshPickerLabel(container) {
 }
 
 function captureField(el) {
-  if (el.dataset.spellField) {
+  if (el.dataset.featureField) {
+    captureFeature(el);
+  } else if (el.dataset.spellField) {
     const { li, spell } = spellContext(el);
     spell[el.dataset.spellField] = el.value;
     li.querySelector("[data-spell-notes]").classList.toggle("has-notes", spell.notes !== "");
@@ -773,7 +931,7 @@ function captureField(el) {
   } else if (el.dataset.inspiration) {
     const k = el.dataset.inspiration;
     if (k === "count" && el.value !== "") {
-      el.value = Math.max(1, Math.min(20, Math.round(Number(el.value)) || 1));
+      el.value = Math.max(0, Math.min(20, Math.round(Number(el.value)) || 0));
     }
     state.inspiration[k] = k === "count" && el.value !== "" ? Number(el.value) : el.value;
   } else if (el.dataset.slot) {
