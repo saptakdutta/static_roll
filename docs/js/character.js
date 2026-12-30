@@ -77,6 +77,7 @@ function blankCharacter() {
     features: "",
     proficienciesLanguages: "",
     equipment: "",
+    backstory: "",           // the long "Backstory" box
     notes: "",
   };
 }
@@ -421,6 +422,11 @@ ${esc(c.proficienciesLanguages)}</textarea>
       <h3>Equipment</h3>
       <textarea data-field="equipment" rows="4">
 ${esc(c.equipment)}</textarea>
+    </section>
+
+    <section class="panel">
+      <h3>Backstory</h3>
+      <textarea data-field="backstory" rows="6" aria-label="Backstory">\n${esc(c.backstory)}</textarea>
     </section>
 
     <section class="panel">
