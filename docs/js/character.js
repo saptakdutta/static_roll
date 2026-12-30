@@ -60,6 +60,8 @@ function blankCharacter() {
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     saveProficiencies: {},   // e.g. { str: true }
     skillProficiencies: {},  // e.g. { stealth: true }
+    skillExpertise: {},      // doubles the proficiency bonus, e.g. { stealth: true }
+    inspiration: { count: "", die: "" }, // e.g. { count: 3, die: "d8" }
     combat: {
       ac: 10, initiativeMisc: 0, speed: 30,
       hpMax: 0, hpCurrent: 0, hpTemp: 0, hitDice: "",
@@ -137,6 +139,8 @@ function migrate(data) {
     },
     saveProficiencies: data.saveProficiencies || {},
     skillProficiencies: data.skillProficiencies || {},
+    skillExpertise: data.skillExpertise || {},
+    inspiration: { ...base.inspiration, ...(data.inspiration || {}) },
     attacks: Array.isArray(data.attacks) ? data.attacks : [],
   };
 }
@@ -300,7 +304,8 @@ function buildHTML(c) {
   const skillRows = SKILLS.map(
     ([key, label, abil]) => `
     <li>
-      <input type="checkbox" data-skill="${key}" ${c.skillProficiencies[key] ? "checked" : ""} />
+      <input type="checkbox" data-skill="${key}" title="Proficient" aria-label="${label} proficiency" ${c.skillProficiencies[key] ? "checked" : ""} />
+      <input type="checkbox" data-expertise="${key}" title="Expertise" aria-label="${label} expertise" ${c.skillExpertise[key] ? "checked" : ""} />
       <span class="skill-total" data-skill-total="${key}">+0</span>
       <span>${label} <em>(${abil})</em></span>
     </li>`
@@ -338,6 +343,7 @@ function buildHTML(c) {
       </section>
       <section class="panel">
         <h3>Skills</h3>
+        <div class="skill-head muted"><span>Prof</span><span>Exp</span></div>
         <ul class="prof-list">${skillRows}</ul>
       </section>
     </div>
@@ -353,6 +359,14 @@ function buildHTML(c) {
         <label>Current HP <input type="number" data-combat="hpCurrent" value="${esc(c.combat.hpCurrent)}" /></label>
         <label>Temp HP <input type="number" data-combat="hpTemp" value="${esc(c.combat.hpTemp)}" /></label>
         <label>Hit Dice <input data-combat="hitDice" value="${esc(c.combat.hitDice)}" /></label>
+        <label>Inspiration <input type="number" min="1" max="20" data-inspiration="count" value="${esc(c.inspiration.count)}" /></label>
+        <label>Inspiration Die
+          <select data-inspiration="die">
+            ${["", "d4", "d6", "d8", "d10", "d12", "d20"]
+              .map((d) => `<option value="${d}" ${d === c.inspiration.die ? "selected" : ""}>${d || "— none —"}</option>`)
+              .join("")}
+          </select>
+        </label>
       </div>
     </section>
 
@@ -547,7 +561,7 @@ function bindEvents(container) {
   });
 
   root.addEventListener("change", (e) => {
-    if (e.target.matches("[data-save], [data-skill], [data-field='spellAbility']")) {
+    if (e.target.matches("[data-save], [data-skill], [data-expertise], [data-inspiration], [data-field='spellAbility']")) {
       captureField(e.target);
       recalc(container);
       markDirty();
@@ -717,7 +731,26 @@ function captureField(el) {
   } else if (el.dataset.save) {
     state.saveProficiencies[el.dataset.save] = el.checked;
   } else if (el.dataset.skill) {
-    state.skillProficiencies[el.dataset.skill] = el.checked;
+    const key = el.dataset.skill;
+    state.skillProficiencies[key] = el.checked;
+    // Expertise requires proficiency, so removing one removes the other.
+    if (!el.checked) {
+      state.skillExpertise[key] = false;
+      el.parentElement.querySelector("[data-expertise]").checked = false;
+    }
+  } else if (el.dataset.expertise) {
+    const key = el.dataset.expertise;
+    state.skillExpertise[key] = el.checked;
+    if (el.checked) {
+      state.skillProficiencies[key] = true;
+      el.parentElement.querySelector("[data-skill]").checked = true;
+    }
+  } else if (el.dataset.inspiration) {
+    const k = el.dataset.inspiration;
+    if (k === "count" && el.value !== "") {
+      el.value = Math.max(1, Math.min(20, Math.round(Number(el.value)) || 1));
+    }
+    state.inspiration[k] = k === "count" && el.value !== "" ? Number(el.value) : el.value;
   } else if (el.dataset.slot) {
     const lvl = el.dataset.slot;
     const total = Number(el.value) || 0;
@@ -747,7 +780,7 @@ function recalc(container) {
 
   SKILLS.forEach(([key, , abil]) => {
     const mod = abilityMod(state.abilities[abil]);
-    const prof = state.skillProficiencies[key] ? pb : 0;
+    const prof = state.skillExpertise[key] ? 2 * pb : state.skillProficiencies[key] ? pb : 0;
     const el = container.querySelector(`[data-skill-total="${key}"]`);
     if (el) el.textContent = fmt(mod + prof);
   });
