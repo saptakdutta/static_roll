@@ -1,5 +1,6 @@
 // Entry point. Wires up navigation and renders the active view.
 import { renderView } from "./views.js";
+import { setupOffline } from "./offline.js";
 
 const nav = document.querySelector(".app-nav");
 const statusEl = document.getElementById("status");
@@ -24,3 +25,4 @@ nav.addEventListener("click", (e) => {
 
 const start = localStorage.getItem("lastView") || "wiki";
 activate(start);
+setupOffline();

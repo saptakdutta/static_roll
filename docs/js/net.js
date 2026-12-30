@@ -5,10 +5,10 @@
 //   5d-2: full-state sync on join (setBoardProvider / full-state / onFullState).
 //   5d-3: live token sync + ownership enforcement + mid-session map/grid changes.
 //
-// PeerJS is loaded from a CDN as an ES module (no bundler needed).
+// PeerJS is stored in ./vendor as an ES module, so it also loads offline.
 // Data flows peer-to-peer; the public broker is used only for the handshake.
 
-import Peer from "https://esm.sh/peerjs@1.5.4";
+import Peer from "./vendor/peerjs.esm.js";
 
 const PROTOCOL_VERSION = 1;
 const ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };

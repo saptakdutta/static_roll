@@ -2,8 +2,8 @@
 // and provides a searchable page list. DM authors content as .md files
 // in /public/wiki/ and lists them in /public/wiki/index.json.
 
-// Load the Markdown parser from a CDN as an ES module (no build step needed).
-import { marked } from "https://cdn.jsdelivr.net/npm/marked@12/lib/marked.esm.js";
+// The Markdown parser is stored in ./vendor, so it also loads offline.
+import { marked } from "./vendor/marked.esm.js";
 
 const WIKI_PATH = "./wiki";
 
