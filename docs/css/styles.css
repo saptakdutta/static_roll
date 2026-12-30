@@ -201,6 +201,11 @@ textarea { width: 100%; resize: vertical; }
 .prof-list .save-total,
 .prof-list .skill-total { font-weight: bold; text-align: right; }
 .prof-list em { color: var(--muted); font-style: normal; font-size: 0.8rem; }
+/* Skills have two checkboxes: proficiency and expertise. */
+.skill-head,
+.skill-head + .prof-list li { grid-template-columns: 2rem 2rem 2.5rem 1fr; }
+.skill-head { display: grid; gap: 0.5rem; font-size: 0.75rem; text-align: center; }
+.skill-head + .prof-list input { justify-self: center; }
 
 .attacks { width: 100%; border-collapse: collapse; }
 .attacks th, .attacks td { padding: 0.25rem; text-align: left; }
