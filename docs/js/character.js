@@ -37,6 +37,9 @@ const SKILLS = [
   ["survival", "Survival", "wis"],
 ];
 
+// Spell levels on the sheet; 0 is cantrips.
+const SPELL_LEVELS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
 // ---- Data helpers -------------------------------------------------------
 
 function newId() {
@@ -66,7 +69,8 @@ function blankCharacter() {
       ability: "",           // "int" | "wis" | "cha" | ""
       slots: {},             // total slots: { "1": 2, "2": 0, ... }
       slotsRemaining: {},    // remaining slots: { "1": 1, ... }
-      spells: "",            // freeform list
+      known: {},             // by level, "0" = cantrips: { "1": [{ id, name, notes, prepared }] }
+      spells: "",            // freeform spell notes
     },
     features: "",
     proficienciesLanguages: "",
@@ -83,8 +87,35 @@ function proficiencyBonus(level) {
   return 2 + Math.floor((Math.max(1, Number(level)) - 1) / 4);
 }
 
+// Make saved text safe to place inside HTML, including attribute values.
+function esc(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function fmt(n) {
   return n >= 0 ? `+${n}` : `${n}`;
+}
+
+function newSpell(data = {}) {
+  return {
+    id: data.id || "s_" + Math.random().toString(36).slice(2, 10),
+    name: String(data.name || ""),
+    notes: String(data.notes || ""),
+    prepared: Boolean(data.prepared),
+  };
+}
+
+function migrateKnown(known) {
+  const out = {};
+  SPELL_LEVELS.forEach((lvl) => {
+    const list = known && known[lvl];
+    if (Array.isArray(list)) out[lvl] = list.filter(Boolean).map(newSpell);
+  });
+  return out;
 }
 
 // Fill in any missing fields so older/partial saves still work.
@@ -102,6 +133,7 @@ function migrate(data) {
       ...(data.spellcasting || {}),
       slots: (data.spellcasting && data.spellcasting.slots) || {},
       slotsRemaining: (data.spellcasting && data.spellcasting.slotsRemaining) || {},
+      known: migrateKnown(data.spellcasting && data.spellcasting.known),
     },
     saveProficiencies: data.saveProficiencies || {},
     skillProficiencies: data.skillProficiencies || {},
@@ -176,6 +208,7 @@ function saveRoster(roster) {
 let roster = null;   // full roster object
 let state = null;    // the active character (a reference into roster.characters)
 let dirty = false;   // unsaved-edit indicator (browser-save status)
+let showAllLevels = false; // spell levels with no slots or spells are hidden
 
 // Persist the whole roster and mark clean.
 function persist() {
@@ -197,7 +230,9 @@ export function renderCharacter(container) {
   roster = loadRoster();
   state = roster.characters[roster.activeId];
   dirty = false;
-  container.innerHTML = buildHTML(state);
+  // The sheet gets a fresh wrapper on every render. Delegated listeners go on
+  // it (not on the shared container), so old ones are discarded with it.
+  container.innerHTML = `<div class="sheet-root">${buildHTML(state)}</div>`;
   bindEvents(container);
   recalc(container);
   updateSaveIndicator();
@@ -216,7 +251,7 @@ function buildPickerHTML() {
     .filter(Boolean)
     .map(
       (c) =>
-        `<option value="${c.id}" ${c.id === roster.activeId ? "selected" : ""}>${charLabel(c)}</option>`
+        `<option value="${esc(c.id)}" ${c.id === roster.activeId ? "selected" : ""}>${esc(charLabel(c))}</option>`
     )
     .join("");
 
@@ -271,26 +306,7 @@ function buildHTML(c) {
     </li>`
   ).join("");
 
-  const slotRows = Array.from({ length: 9 }, (_, i) => {
-    const lvl = i + 1;
-    const total = c.spellcasting.slots[lvl] || 0;
-    const remaining =
-      c.spellcasting.slotsRemaining[lvl] != null
-        ? c.spellcasting.slotsRemaining[lvl]
-        : total;
-    return `
-      <div class="slot" data-slot-row="${lvl}">
-        <label>Lvl ${lvl}</label>
-        <div class="slot-controls">
-          <input type="number" min="0" data-slot="${lvl}" value="${total}" title="Total slots" />
-          <div class="slot-remaining">
-            <button type="button" data-slot-use="${lvl}" title="Use a slot">−</button>
-            <span data-slot-left="${lvl}">${remaining}</span>
-            <button type="button" data-slot-restore="${lvl}" title="Restore a slot">+</button>
-          </div>
-        </div>
-      </div>`;
-  }).join("");
+  const spellBlocks = SPELL_LEVELS.map((lvl) => buildSpellLevelHTML(c, lvl)).join("");
 
   return `
   <div class="sheet">
@@ -299,13 +315,13 @@ function buildHTML(c) {
     <section class="panel">
       <h3>Identity</h3>
       <div class="grid">
-        <label>Name <input data-field="name" value="${c.name}" /></label>
-        <label>Class <input data-field="class" value="${c.class}" /></label>
-        <label>Level <input type="number" min="1" max="20" data-field="level" value="${c.level}" /></label>
-        <label>Race <input data-field="race" value="${c.race}" /></label>
-        <label>Background <input data-field="background" value="${c.background}" /></label>
-        <label>Alignment <input data-field="alignment" value="${c.alignment}" /></label>
-        <label>XP <input type="number" min="0" data-field="xp" value="${c.xp}" /></label>
+        <label>Name <input data-field="name" value="${esc(c.name)}" /></label>
+        <label>Class <input data-field="class" value="${esc(c.class)}" /></label>
+        <label>Level <input type="number" min="1" max="20" data-field="level" value="${esc(c.level)}" /></label>
+        <label>Race <input data-field="race" value="${esc(c.race)}" /></label>
+        <label>Background <input data-field="background" value="${esc(c.background)}" /></label>
+        <label>Alignment <input data-field="alignment" value="${esc(c.alignment)}" /></label>
+        <label>XP <input type="number" min="0" data-field="xp" value="${esc(c.xp)}" /></label>
         <label>Proficiency Bonus <input id="prof-bonus" readonly value="+2" /></label>
       </div>
     </section>
@@ -329,14 +345,14 @@ function buildHTML(c) {
     <section class="panel">
       <h3>Combat</h3>
       <div class="grid">
-        <label>Armor Class <input type="number" data-combat="ac" value="${c.combat.ac}" /></label>
+        <label>Armor Class <input type="number" data-combat="ac" value="${esc(c.combat.ac)}" /></label>
         <label>Initiative <input id="initiative" readonly value="+0" /></label>
-        <label>Init Misc <input type="number" data-combat="initiativeMisc" value="${c.combat.initiativeMisc}" /></label>
-        <label>Speed <input type="number" data-combat="speed" value="${c.combat.speed}" /></label>
-        <label>Max HP <input type="number" data-combat="hpMax" value="${c.combat.hpMax}" /></label>
-        <label>Current HP <input type="number" data-combat="hpCurrent" value="${c.combat.hpCurrent}" /></label>
-        <label>Temp HP <input type="number" data-combat="hpTemp" value="${c.combat.hpTemp}" /></label>
-        <label>Hit Dice <input data-combat="hitDice" value="${c.combat.hitDice}" /></label>
+        <label>Init Misc <input type="number" data-combat="initiativeMisc" value="${esc(c.combat.initiativeMisc)}" /></label>
+        <label>Speed <input type="number" data-combat="speed" value="${esc(c.combat.speed)}" /></label>
+        <label>Max HP <input type="number" data-combat="hpMax" value="${esc(c.combat.hpMax)}" /></label>
+        <label>Current HP <input type="number" data-combat="hpCurrent" value="${esc(c.combat.hpCurrent)}" /></label>
+        <label>Temp HP <input type="number" data-combat="hpTemp" value="${esc(c.combat.hpTemp)}" /></label>
+        <label>Hit Dice <input data-combat="hitDice" value="${esc(c.combat.hitDice)}" /></label>
       </div>
     </section>
 
@@ -363,35 +379,150 @@ function buildHTML(c) {
         <label>Spell Save DC <input id="spell-dc" readonly value="—" /></label>
         <label>Spell Attack <input id="spell-atk" readonly value="—" /></label>
       </div>
-      <div class="slots-header">
-        <h4>Spell Slots <span class="muted">(total / remaining)</span></h4>
+      <div class="spells-header">
+        <h4>Spells</h4>
+        <label class="show-levels"><input type="checkbox" id="show-all-levels" ${showAllLevels ? "checked" : ""} /> Show all levels</label>
         <button type="button" id="long-rest" title="Restore all slots to full">Long Rest ⟳</button>
       </div>
-      <div class="slots">${slotRows}</div>
-      <h4>Spells Known / Prepared</h4>
-      <textarea data-field="spells" rows="5" placeholder="One per line, e.g. Fire Bolt, Shield, Magic Missile...">${c.spellcasting.spells}</textarea>
+      <p class="muted spell-help">● prepared, ○ not prepared. ✎ opens notes for a spell. Press Enter in a name to add another.</p>
+      <div class="spell-levels">${spellBlocks}</div>
+      <h4>Other Spell Notes</h4>
+      <textarea data-field="spells" rows="3">
+${esc(c.spellcasting.spells)}</textarea>
     </section>
 
     <section class="panel">
       <h3>Features &amp; Traits</h3>
-      <textarea data-field="features" rows="4">${c.features}</textarea>
+      <textarea data-field="features" rows="4">
+${esc(c.features)}</textarea>
     </section>
 
     <section class="panel">
       <h3>Proficiencies &amp; Languages</h3>
-      <textarea data-field="proficienciesLanguages" rows="3">${c.proficienciesLanguages}</textarea>
+      <textarea data-field="proficienciesLanguages" rows="3">
+${esc(c.proficienciesLanguages)}</textarea>
     </section>
 
     <section class="panel">
       <h3>Equipment</h3>
-      <textarea data-field="equipment" rows="4">${c.equipment}</textarea>
+      <textarea data-field="equipment" rows="4">
+${esc(c.equipment)}</textarea>
     </section>
 
     <section class="panel">
       <h3>Notes</h3>
-      <textarea data-field="notes" rows="4">${c.notes}</textarea>
+      <textarea data-field="notes" rows="4">
+${esc(c.notes)}</textarea>
     </section>
   </div>`;
+}
+
+// One block per spell level: slot counter (levels 1-9) plus the spell list.
+function buildSpellLevelHTML(c, lvl) {
+  const total = c.spellcasting.slots[lvl] || 0;
+  const remaining = c.spellcasting.slotsRemaining[lvl] ?? total;
+  const slotControls = lvl === 0 ? "" : `
+    <div class="level-slots" data-slot-row="${lvl}">
+      <label>Slots <input type="number" min="0" data-slot="${lvl}" value="${total}" title="Total slots" /></label>
+      <div class="slot-remaining">
+        <span class="muted">left</span>
+        <button type="button" data-slot-use="${lvl}" title="Use a slot">−</button>
+        <span data-slot-left="${lvl}" class="${total > 0 && remaining === 0 ? "depleted" : ""}">${remaining}</span>
+        <button type="button" data-slot-restore="${lvl}" title="Restore a slot">+</button>
+      </div>
+    </div>`;
+
+  return `
+    <div class="spell-level" data-level="${lvl}">
+      <h5>${lvl === 0 ? "Cantrips" : `Level ${lvl}`}</h5>
+      ${slotControls}
+      <ul class="spell-list" data-spell-list="${lvl}"></ul>
+      <button type="button" class="spell-add" data-spell-add="${lvl}">+ Add ${lvl === 0 ? "cantrip" : "spell"}</button>
+    </div>`;
+}
+
+// Cantrips and level 1 always show; higher levels only when in use.
+function updateLevelVisibility(container) {
+  SPELL_LEVELS.forEach((lvl) => {
+    const inUse =
+      (state.spellcasting.slots[lvl] || 0) > 0 ||
+      (state.spellcasting.known[lvl] || []).length > 0;
+    container.querySelector(`[data-level="${lvl}"]`).hidden =
+      !(showAllLevels || lvl <= 1 || inUse);
+  });
+}
+
+// Build rows with DOM properties so quotes or "<" in spell text are kept as typed.
+function renderSpellList(container, lvl) {
+  const list = container.querySelector(`[data-spell-list="${lvl}"]`);
+  list.replaceChildren(
+    ...(state.spellcasting.known[lvl] || []).map((spell) => {
+      const li = document.createElement("li");
+      li.dataset.spellId = spell.id;
+      li.innerHTML = `
+        <div class="spell-row">
+          ${lvl === 0 ? "" : `<button type="button" class="spell-prepared" data-spell-prepared></button>`}
+          <input data-spell-field="name" placeholder="Spell name" aria-label="Spell name" />
+          <button type="button" data-spell-notes title="Notes" aria-label="Notes">✎</button>
+          <button type="button" data-spell-del title="Remove spell" aria-label="Remove spell">✕</button>
+        </div>
+        <textarea data-spell-field="notes" rows="2" placeholder="Range, damage, concentration…" hidden></textarea>`;
+      li.querySelector('[data-spell-field="name"]').value = spell.name;
+      li.querySelector('[data-spell-field="notes"]').value = spell.notes;
+      li.querySelector("[data-spell-notes]").classList.toggle("has-notes", spell.notes !== "");
+      if (lvl !== 0) showPrepared(li.querySelector("[data-spell-prepared]"), spell.prepared);
+      return li;
+    })
+  );
+}
+
+function showPrepared(btn, prepared) {
+  btn.textContent = prepared ? "●" : "○";
+  btn.title = prepared ? "Prepared" : "Not prepared";
+  btn.setAttribute("aria-label", "Prepared");
+  btn.setAttribute("aria-pressed", String(prepared));
+}
+
+// Find the level, list and spell that an element inside a spell row belongs to.
+function spellContext(el) {
+  const li = el.closest("[data-spell-id]");
+  const lvl = Number(el.closest("[data-level]").dataset.level);
+  const list = state.spellcasting.known[lvl];
+  const spell = list.find((x) => x.id === li.dataset.spellId);
+  return { li, lvl, list, spell };
+}
+
+function addSpell(container, lvl) {
+  const spell = newSpell();
+  (state.spellcasting.known[lvl] ||= []).push(spell);
+  persist();
+  renderSpellList(container, lvl);
+  container.querySelector(`[data-spell-id="${spell.id}"] input`).focus();
+}
+
+function handleSpellClick(e, container) {
+  const add = e.target.closest("[data-spell-add]");
+  if (add) return addSpell(container, Number(add.dataset.spellAdd));
+
+  const btn = e.target.closest("[data-spell-prepared], [data-spell-notes], [data-spell-del]");
+  if (!btn) return;
+  const { li, lvl, list, spell } = spellContext(btn);
+
+  if (btn.matches("[data-spell-prepared]")) {
+    spell.prepared = !spell.prepared;
+    showPrepared(btn, spell.prepared);
+    persist();
+  } else if (btn.matches("[data-spell-notes]")) {
+    const notes = li.querySelector("textarea");
+    notes.hidden = !notes.hidden;
+    if (!notes.hidden) notes.focus();
+  } else {
+    const hasText = spell.name || spell.notes;
+    if (hasText && !confirm(`Remove "${spell.name || "this spell"}"?`)) return;
+    list.splice(list.indexOf(spell), 1);
+    persist();
+    renderSpellList(container, lvl);
+  }
 }
 
 // ---- Events & recalculation --------------------------------------------
@@ -401,10 +532,12 @@ function bindEvents(container) {
   const spellSel = container.querySelector('[data-field="spellAbility"]');
   if (spellSel) spellSel.value = state.spellcasting.ability || "";
 
+  const root = container.querySelector(".sheet-root");
+
   // Generic input handler: update state, recalc, autosave.
-  container.addEventListener("input", (e) => {
-    // Ignore the character-switch dropdown here (handled separately).
-    if (e.target.id === "char-switch") return;
+  root.addEventListener("input", (e) => {
+    // Ignore the character-switch dropdown and the view toggle (handled separately).
+    if (e.target.id === "char-switch" || e.target.id === "show-all-levels") return;
     captureField(e.target);
     recalc(container);
     if (e.target.dataset.slot) updateSlotDisplay(container, e.target.dataset.slot);
@@ -413,7 +546,7 @@ function bindEvents(container) {
     refreshPickerLabel(container);
   });
 
-  container.addEventListener("change", (e) => {
+  root.addEventListener("change", (e) => {
     if (e.target.matches("[data-save], [data-skill], [data-field='spellAbility']")) {
       captureField(e.target);
       recalc(container);
@@ -430,8 +563,22 @@ function bindEvents(container) {
     renderAttacks(container);
   });
 
+  // Spell lists
+  SPELL_LEVELS.forEach((lvl) => renderSpellList(container, lvl));
+  updateLevelVisibility(container);
+  root.querySelector("#show-all-levels").addEventListener("change", (e) => {
+    showAllLevels = e.target.checked;
+    updateLevelVisibility(container);
+  });
+  root.addEventListener("click", (e) => handleSpellClick(e, container));
+  root.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing || !e.target.matches('[data-spell-field="name"]')) return;
+    e.preventDefault();
+    addSpell(container, spellContext(e.target).lvl);
+  });
+
   // Spell slot quick controls (use / restore / long rest)
-  container.addEventListener("click", (e) => {
+  root.addEventListener("click", (e) => {
     const useBtn = e.target.closest("[data-slot-use]");
     const restoreBtn = e.target.closest("[data-slot-restore]");
     const longRest = e.target.closest("#long-rest");
@@ -547,7 +694,11 @@ function refreshPickerLabel(container) {
 }
 
 function captureField(el) {
-  if (el.dataset.field) {
+  if (el.dataset.spellField) {
+    const { li, spell } = spellContext(el);
+    spell[el.dataset.spellField] = el.value;
+    li.querySelector("[data-spell-notes]").classList.toggle("has-notes", spell.notes !== "");
+  } else if (el.dataset.field) {
     const f = el.dataset.field;
     if (f === "spellAbility") {
       state.spellcasting.ability = el.value;
@@ -623,9 +774,9 @@ function renderAttacks(container) {
     .map(
       (atk, i) => `
       <tr>
-        <td><input data-atk="${i}" data-atk-field="name" value="${atk.name || ""}" /></td>
-        <td><input data-atk="${i}" data-atk-field="bonus" value="${atk.bonus || ""}" /></td>
-        <td><input data-atk="${i}" data-atk-field="damage" value="${atk.damage || ""}" /></td>
+        <td><input data-atk="${i}" data-atk-field="name" value="${esc(atk.name || "")}" /></td>
+        <td><input data-atk="${i}" data-atk-field="bonus" value="${esc(atk.bonus || "")}" /></td>
+        <td><input data-atk="${i}" data-atk-field="damage" value="${esc(atk.damage || "")}" /></td>
         <td><button data-atk-del="${i}">✕</button></td>
       </tr>`
     )
@@ -668,8 +819,6 @@ function updateSlotDisplay(container, lvl) {
   const span = container.querySelector(`[data-slot-left="${lvl}"]`);
   if (span) {
     span.textContent = rem;
-    const row = container.querySelector(`[data-slot-row="${lvl}"]`);
-    if (row) row.classList.toggle("slot-empty", total === 0);
     span.classList.toggle("depleted", total > 0 && rem === 0);
   }
 }
