@@ -77,6 +77,8 @@ function blankCharacter() {
     features: "",
     proficienciesLanguages: "",
     equipment: "",
+    currency: { pp: 0, gp: 0, sp: 0, cp: 0 },
+    treasure: "",            // items and treasures
     backstory: "",           // the long "Backstory" box
     notes: "",
   };
@@ -141,6 +143,7 @@ function migrate(data) {
     saveProficiencies: data.saveProficiencies || {},
     skillProficiencies: data.skillProficiencies || {},
     skillExpertise: data.skillExpertise || {},
+    currency: { ...base.currency, ...(data.currency || {}) },
     inspiration: { ...base.inspiration, ...(data.inspiration || {}) },
     attacks: Array.isArray(data.attacks) ? data.attacks : [],
   };
@@ -422,6 +425,20 @@ ${esc(c.proficienciesLanguages)}</textarea>
       <h3>Equipment</h3>
       <textarea data-field="equipment" rows="4">
 ${esc(c.equipment)}</textarea>
+    </section>
+
+    <section class="panel">
+      <h3>Currency</h3>
+      <div class="grid">
+        ${[["pp", "Platinum"], ["gp", "Gold"], ["sp", "Silver"], ["cp", "Copper"]]
+          .map(([k, label]) => `<label>${label} (${k}) <input type="number" min="0" step="1" data-currency="${k}" value="${esc(c.currency[k])}" /></label>`)
+          .join("")}
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3>Items &amp; Treasure</h3>
+      <textarea data-field="treasure" rows="6" aria-label="Items and treasure">\n${esc(c.treasure)}</textarea>
     </section>
 
     <section class="panel">
@@ -729,6 +746,8 @@ function captureField(el) {
     } else {
       state[f] = el.value;
     }
+  } else if (el.dataset.currency) {
+    state.currency[el.dataset.currency] = Math.max(0, Math.floor(Number(el.value) || 0));
   } else if (el.dataset.ability) {
     state.abilities[el.dataset.ability] = Number(el.value) || 0;
   } else if (el.dataset.combat) {
