@@ -37,6 +37,21 @@ const SKILLS = [
   ["survival", "Survival", "wis"],
 ];
 
+const CONDITIONS = [
+  "Blinded", "Charmed", "Deafened", "Frightened", "Grappled", "Incapacitated", "Invisible",
+  "Paralyzed", "Petrified", "Poisoned", "Prone", "Restrained", "Stunned", "Unconscious",
+];
+const HIT_DIE_SIZES = ["d6", "d8", "d10", "d12"];
+
+// Jump links: label and the heading of the section each one goes to.
+const SHEET_LINKS = [
+  ["Combat", "Combat"],
+  ["Spells", "Spellcasting"],
+  ["Features", "Features & Traits"],
+  ["Inventory", "Equipment"],
+];
+const FOLDED_KEY = "staticroll.sheetFolded"; // which sections are folded
+
 // Spell levels on the sheet; 0 is cantrips.
 const SPELL_LEVELS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -75,6 +90,9 @@ function blankCharacter() {
       spells: "",            // freeform spell notes
     },
     features: "",
+    conditions: {},          // reminders only, e.g. { prone: true }
+    exhaustion: 0,           // 0-6, reminder only
+    hitDice: [],             // [{ id, die, total, spent }]
     classFeatures: [],       // [{ id, name, level, notes, total, remaining, shortRest }]
     proficienciesLanguages: "",
     equipment: "",
@@ -138,6 +156,16 @@ function newFeature(data = {}) {
   };
 }
 
+function newHitDie(data = {}) {
+  const count = (v) => Math.max(0, Math.floor(Number(v) || 0));
+  return {
+    id: data.id || "h_" + Math.random().toString(36).slice(2, 10),
+    die: HIT_DIE_SIZES.includes(data.die) ? data.die : "d8",
+    total: count(data.total),
+    spent: count(data.spent),
+  };
+}
+
 // Fill in any missing fields so older/partial saves still work.
 function migrate(data) {
   const base = blankCharacter();
@@ -161,6 +189,9 @@ function migrate(data) {
     currency: { ...base.currency, ...(data.currency || {}) },
     inspiration: { ...base.inspiration, ...(data.inspiration || {}) },
     attacks: Array.isArray(data.attacks) ? data.attacks : [],
+    conditions: { ...(data.conditions || {}) },
+    exhaustion: Math.max(0, Math.min(6, Number(data.exhaustion) || 0)),
+    hitDice: Array.isArray(data.hitDice) ? data.hitDice.filter(Boolean).map(newHitDie) : [],
     classFeatures: Array.isArray(data.classFeatures)
       ? data.classFeatures.filter(Boolean).map(newFeature)
       : [],
@@ -339,6 +370,10 @@ function buildHTML(c) {
   <div class="sheet">
     ${buildPickerHTML()}
 
+    <nav class="sheet-nav" aria-label="Sheet sections">
+      ${SHEET_LINKS.map(([label, target]) => `<button type="button" data-jump="${esc(target)}">${label}</button>`).join("")}
+    </nav>
+
     <section class="panel">
       <h3>Identity</h3>
       <div class="grid">
@@ -380,8 +415,26 @@ function buildHTML(c) {
         <label>Max HP <input type="number" data-combat="hpMax" value="${esc(c.combat.hpMax)}" /></label>
         <label>Current HP <input type="number" data-combat="hpCurrent" value="${esc(c.combat.hpCurrent)}" /></label>
         <label>Temp HP <input type="number" data-combat="hpTemp" value="${esc(c.combat.hpTemp)}" /></label>
-        <label>Hit Dice <input data-combat="hitDice" value="${esc(c.combat.hitDice)}" /></label>
         <label>DM Inspiration <input type="number" min="0" max="20" data-inspiration="count" value="${esc(c.inspiration.count)}" /></label>
+      </div>
+      <h4>Hit Dice</h4>
+      ${c.combat.hitDice ? `<p class="old-hit-dice">Old Hit Dice note: <strong>${esc(c.combat.hitDice)}</strong>
+        <button type="button" id="clear-old-hit-dice">Remove note</button></p>` : ""}
+      <ul class="hit-dice" id="hit-dice"></ul>
+      <button type="button" class="small-btn" id="add-hit-die">+ Add die type</button>
+    </section>
+
+    <section class="panel">
+      <h3>Conditions</h3>
+      <div class="conditions">
+        ${CONDITIONS.map((name) => `<button type="button" data-condition="${name.toLowerCase()}" aria-pressed="${Boolean(c.conditions[name.toLowerCase()])}">${name}</button>`).join("")}
+      </div>
+      <div class="exhaustion">
+        <span>Exhaustion</span>
+        <button type="button" class="small-btn" data-exhaustion="-1" aria-label="Lower exhaustion">−</button>
+        <strong id="exhaustion-level"></strong>
+        <button type="button" class="small-btn" data-exhaustion="1" aria-label="Raise exhaustion">+</button>
+        <span class="muted" id="exhaustion-effect"></span>
       </div>
     </section>
 
@@ -707,6 +760,155 @@ function captureFeature(el) {
   }
 }
 
+// ---- Folding sections and jump links -----------------------------------
+
+function loadFolded() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(FOLDED_KEY)) || []);
+  } catch {
+    return new Set();
+  }
+}
+
+const headingName = (h3) => h3.firstChild.textContent.trim();
+
+function setFolded(panel, folded) {
+  panel.classList.toggle("folded", folded);
+  panel.querySelector(".panel-toggle").setAttribute("aria-expanded", String(!folded));
+}
+
+// Turn each section heading into a fold button.
+function setupSections(root) {
+  const folded = loadFolded();
+  root.querySelectorAll(".panel > h3").forEach((h3) => {
+    const name = headingName(h3);
+    const panel = h3.parentElement;
+    panel.dataset.section = name;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "panel-toggle";
+    btn.append(...h3.childNodes);
+    h3.append(btn);
+    setFolded(panel, folded.has(name));
+  });
+}
+
+function rememberFolded(name, isFolded) {
+  const folded = loadFolded();
+  if (isFolded) folded.add(name);
+  else folded.delete(name);
+  try {
+    localStorage.setItem(FOLDED_KEY, JSON.stringify([...folded]));
+  } catch {
+    // Folding still works; it just won't be remembered.
+  }
+}
+
+function handleSectionClick(e, root) {
+  const toggle = e.target.closest(".panel-toggle");
+  if (toggle) {
+    const panel = toggle.closest(".panel");
+    const folded = !panel.classList.contains("folded");
+    setFolded(panel, folded);
+    rememberFolded(panel.dataset.section, folded);
+    return;
+  }
+  const jump = e.target.closest("[data-jump]");
+  if (jump) {
+    const panel = [...root.querySelectorAll(".panel")].find((p) => p.dataset.section === jump.dataset.jump);
+    setFolded(panel, false);
+    rememberFolded(panel.dataset.section, false);
+    panel.scrollIntoView({ block: "start" });
+  }
+}
+
+// ---- Conditions and hit dice -------------------------------------------
+
+function showExhaustion(container) {
+  const n = state.exhaustion;
+  container.querySelector("#exhaustion-level").textContent = n;
+  container.querySelector("#exhaustion-effect").textContent =
+    n === 0 ? "" : n >= 6 ? "Level 6: you die." : `−${2 * n} to D20 Tests, −${5 * n} ft Speed`;
+}
+
+function hitDieLeft(h) {
+  return Math.max(0, h.total - h.spent);
+}
+
+function renderHitDice(container) {
+  container.querySelector("#hit-dice").replaceChildren(
+    ...state.hitDice.map((h) => {
+      const li = document.createElement("li");
+      li.dataset.hdId = h.id;
+      li.innerHTML = `
+        <select data-hd-field="die" aria-label="Die size">
+          ${HIT_DIE_SIZES.map((d) => `<option value="${d}">${d}</option>`).join("")}
+        </select>
+        <label>Total <input type="number" min="0" data-hd-field="total" /></label>
+        <span class="hd-counter">
+          <span class="muted">left</span>
+          <button type="button" class="small-btn" data-hd-step="1" title="Spend one">−</button>
+          <strong data-hd-left></strong>
+          <button type="button" class="small-btn" data-hd-step="-1" title="Restore one">+</button>
+        </span>
+        <button type="button" class="small-btn" data-hd-del title="Remove die type" aria-label="Remove die type">✕</button>`;
+      li.querySelector("select").value = h.die;
+      li.querySelector("input").value = h.total || "";
+      li.querySelector("[data-hd-left]").textContent = hitDieLeft(h);
+      return li;
+    })
+  );
+}
+
+function hitDieFor(el) {
+  const li = el.closest("[data-hd-id]");
+  return { li, die: state.hitDice.find((h) => h.id === li.dataset.hdId) };
+}
+
+function handleCombatExtrasClick(e, container) {
+  const condition = e.target.closest("[data-condition]");
+  if (condition) {
+    const key = condition.dataset.condition;
+    state.conditions[key] = !state.conditions[key];
+    condition.setAttribute("aria-pressed", String(state.conditions[key]));
+    persist();
+    return;
+  }
+  const exhaustion = e.target.closest("[data-exhaustion]");
+  if (exhaustion) {
+    state.exhaustion = Math.max(0, Math.min(6, state.exhaustion + Number(exhaustion.dataset.exhaustion)));
+    showExhaustion(container);
+    persist();
+    return;
+  }
+  if (e.target.closest("#add-hit-die")) {
+    state.hitDice.push(newHitDie());
+    persist();
+    renderHitDice(container);
+    return;
+  }
+  if (e.target.closest("#clear-old-hit-dice")) {
+    state.combat.hitDice = "";
+    persist();
+    e.target.closest(".old-hit-dice").remove();
+    return;
+  }
+
+  const btn = e.target.closest("[data-hd-step], [data-hd-del]");
+  if (!btn) return;
+  const { li, die } = hitDieFor(btn);
+  if (btn.matches("[data-hd-del]")) {
+    if (die.total && !confirm(`Remove the ${die.die} hit dice?`)) return;
+    state.hitDice.splice(state.hitDice.indexOf(die), 1);
+    persist();
+    renderHitDice(container);
+  } else {
+    die.spent = Math.max(0, Math.min(die.total, die.spent + Number(btn.dataset.hdStep)));
+    li.querySelector("[data-hd-left]").textContent = hitDieLeft(die);
+    persist();
+  }
+}
+
 // ---- Events & recalculation --------------------------------------------
 
 function bindEvents(container) {
@@ -750,6 +952,15 @@ function bindEvents(container) {
     state.attacks.push({ name: "", bonus: "", damage: "" });
     persist();
     renderAttacks(container);
+  });
+
+  // Folding sections, jump links, conditions and hit dice
+  setupSections(root);
+  showExhaustion(container);
+  renderHitDice(container);
+  root.addEventListener("click", (e) => {
+    handleSectionClick(e, root);
+    handleCombatExtrasClick(e, container);
   });
 
   // Class features
@@ -887,7 +1098,12 @@ function refreshPickerLabel(container) {
 }
 
 function captureField(el) {
-  if (el.dataset.featureField) {
+  if (el.dataset.hdField) {
+    const { li, die } = hitDieFor(el);
+    if (el.dataset.hdField === "die") die.die = el.value;
+    else die.total = Math.max(0, Math.floor(Number(el.value) || 0));
+    li.querySelector("[data-hd-left]").textContent = hitDieLeft(die);
+  } else if (el.dataset.featureField) {
     captureFeature(el);
   } else if (el.dataset.spellField) {
     const { li, spell } = spellContext(el);
