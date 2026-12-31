@@ -1050,3 +1050,56 @@ textarea { width: 100%; resize: vertical; }
 .feature-counter [data-feature-left] { min-width: 1.5rem; text-align: center; font-weight: bold; }
 .feature-counter [data-feature-left].depleted { color: #ff6b6b; }
 .feature-list textarea { width: 100%; box-sizing: border-box; margin-top: 0.4rem; }
+
+/* ---- Jump links and folding sections ---- */
+.sheet-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.5rem 0;
+  background: var(--bg);
+}
+.sheet-nav button { flex: 1; }
+.sheet-nav button,
+.small-btn,
+.conditions button,
+.old-hit-dice button {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  padding: 0.35rem 0.6rem;
+  cursor: pointer;
+}
+.sheet-nav button:hover,
+.small-btn:hover,
+.conditions button:hover { border-color: var(--accent); }
+.panel[data-section] { scroll-margin-top: 3.5rem; }
+.panel-toggle {
+  width: 100%;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.panel-toggle::before { content: "▾ "; }
+.panel.folded .panel-toggle::before { content: "▸ "; }
+.panel.folded > :not(h3) { display: none !important; }
+.panel.folded > h3 { margin-bottom: 0; border-bottom: 0; }
+.two-col { align-items: start; }
+
+/* ---- Conditions and hit dice ---- */
+.conditions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.conditions button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }
+.exhaustion { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.hit-dice { list-style: none; padding: 0; margin: 0 0 0.5rem; }
+.hit-dice li, .hd-counter { display: flex; align-items: center; gap: 0.4rem; }
+.hit-dice li { flex-wrap: wrap; gap: 0.5rem 0.75rem; margin-bottom: 0.4rem; padding: 0.4rem; border: 1px solid #ffffff22; border-radius: 6px; }
+.hit-dice label { display: flex; align-items: center; gap: 0.3rem; }
+.hit-dice input { width: 3.5rem; text-align: center; }
+.hd-counter strong { min-width: 1.5rem; text-align: center; }
